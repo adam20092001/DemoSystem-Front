@@ -12,9 +12,9 @@ import { finalize, take } from 'rxjs';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import {
   dateTime,
-  money,
   pageRange,
   requestErrorMessage,
+  shortDate,
 } from '../commercial/commercial.util';
 import {
   AccountingAccount,
@@ -25,6 +25,7 @@ import {
   AccountType,
 } from './accounting.model';
 import { AccountingService } from './accounting.service';
+import { decimalCents, displayAccountingAmount, journalTotals, rangeIssue } from './accounting-validation';
 
 type AccountingTab = 'entries' | 'accounts';
 
@@ -138,8 +139,10 @@ export class AccountingPage implements OnInit {
   }
 
   protected formatMoney(value: string | number): string {
-    return money(value);
+    return displayAccountingAmount(String(value));
   }
+
+  protected readonly formatAccountingDate = shortDate;
 
   protected isPositive(value: string): boolean {
     return Number(value) > 0;
@@ -156,22 +159,9 @@ export class AccountingPage implements OnInit {
     );
   }
 
-  protected detailDebit(): number {
-    return (
-      this.detail()?.lines.reduce(
-        (total, line) => total + Number(line.debitAmount),
-        0,
-      ) ?? 0
-    );
-  }
-
-  protected detailCredit(): number {
-    return (
-      this.detail()?.lines.reduce(
-        (total, line) => total + Number(line.creditAmount),
-        0,
-      ) ?? 0
-    );
+  protected detailTotal(side: 'debit' | 'credit'): string {
+    const totals = journalTotals(this.detail()?.lines ?? []);
+    return totals ? displayAccountingAmount(decimalCents(totals[side])) : '—';
   }
 
   protected loadAccounts(): void {
@@ -190,6 +180,8 @@ export class AccountingPage implements OnInit {
   }
 
   protected loadEntries(page = 1): void {
+    const issue = rangeIssue(this.postedFrom, this.postedTo, false);
+    if (issue) { this.error.set(issue); return; }
     this.loadingEntries.set(true);
     this.error.set(null);
     this.accounting

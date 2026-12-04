@@ -1,4 +1,67 @@
-<header class="page-header"><div><p class="eyebrow">Contabilidad</p><h1>Asientos manuales</h1></div>@if (canWrite()) { <button class="btn btn--primary" type="button" (click)="openCreate()">Nuevo asiento</button> }</header>
-@if (notice()) { <div class="notice notice--ok">{{ notice() }}<button (click)="notice.set(null)">×</button></div> } @if (error()) { <div class="notice notice--error">{{ error() }}<button (click)="error.set(null)">×</button></div> }
-<section class="panel"><div class="filters"><label class="field"><span>Estado</span><select class="input" [(ngModel)]="status" (ngModelChange)="load()"><option value="">Todos</option><option value="DRAFT">Borrador</option><option value="POSTED">Contabilizado</option></select></label></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Fecha contable</th><th>Descripción</th><th class="number">Debe</th><th class="number">Haber</th><th>Estado</th><th></th></tr></thead><tbody>@for (item of result()?.data ?? []; track item.id) { <tr><td>{{ formatDate(item.accountingDate) }}</td><td>{{ item.description }}</td><td class="number">{{ formatMoney(item.lines.length ? item.lines[0].debitAmount : 0) }}</td><td class="number">{{ formatMoney(item.lines.length ? item.lines[0].creditAmount : 0) }}</td><td><span class="badge" [class.badge--warn]="item.status === 'DRAFT'" [class.badge--ok]="item.status === 'POSTED'">{{ item.status === 'DRAFT' ? 'Borrador' : 'Contabilizado' }}</span></td><td><div class="row-actions">@if (canWrite() && item.status === 'DRAFT') { <button class="row-action" type="button" (click)="openEdit(item)">Editar</button><button class="row-action" type="button" (click)="post(item)">Contabilizar</button> } @if (canWrite() && item.status === 'POSTED') { <button class="row-action row-action--danger" type="button" (click)="reverse(item)">Revertir</button> }</div></td></tr> } @empty { <tr><td colspan="6" class="empty">No hay asientos manuales.</td></tr> }</tbody></table></div></section>
-@if (formOpen()) { <div class="backdrop"><section class="dialog dialog--wide"><header class="dialog__head"><div><p class="eyebrow">Asiento manual</p><h2>{{ editing() ? 'Editar borrador' : 'Nuevo borrador' }}</h2></div><button class="dialog__close" (click)="formOpen.set(false)">×</button></header><div class="dialog__body"><div class="form-grid"><label class="field"><span>Fecha contable *</span><app-date-input [(ngModel)]="accountingDate"></app-date-input></label><label class="field"><span>Descripción *</span><input class="input" [(ngModel)]="description" maxlength="200"></label></div><div class="form-section"><div class="form-section__head"><h3>Debe y haber</h3><button class="btn btn--ghost" type="button" (click)="addLine()">Agregar línea</button></div><div class="line-list">@for (line of lines; track $index) { <div class="line-item"><label class="field product-field"><span>Cuenta</span><select class="input" [(ngModel)]="line.accountId"><option value="">Seleccionar</option>@for (account of accounts(); track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }</select></label><label class="field"><span>Debe</span><input appMoney class="input" [(ngModel)]="line.debitAmount"></label><label class="field"><span>Haber</span><input appMoney class="input" [(ngModel)]="line.creditAmount"></label><button class="icon-button" type="button" (click)="removeLine($index)">×</button></div> }</div><div class="summary-box"><div class="summary-row"><span>Total debe</span><strong>{{ formatMoney(debitTotal()) }}</strong></div><div class="summary-row"><span>Total haber</span><strong>{{ formatMoney(creditTotal()) }}</strong></div><div class="summary-row summary-row--total"><span>Diferencia</span><strong>{{ formatMoney(debitTotal() - creditTotal()) }}</strong></div></div></div></div><footer class="dialog__foot"><button class="btn btn--ghost" (click)="formOpen.set(false)">Cancelar</button><button class="btn btn--primary" (click)="save()" [disabled]="loading()">Guardar borrador</button></footer></section></div> }
+<header class="page-header"><div><p class="eyebrow">Contabilidad</p><h1>Asientos manuales</h1></div>
+  @if (canWrite()) { <button class="btn btn--primary" type="button" (click)="openCreate()" [disabled]="busy()">Nuevo asiento</button> }
+</header>
+@if (notice()) { <div class="notice notice--ok" role="status">{{ notice() }}<button type="button" (click)="notice.set(null)" aria-label="Cerrar aviso">×</button></div> }
+@if (error()) { <div class="notice notice--error" role="alert">{{ error() }}<button type="button" (click)="error.set(null)" aria-label="Cerrar aviso">×</button></div> }
+<section class="panel">
+  <div class="filters"><label class="field"><span>Estado</span><select class="input" [ngModel]="status" (ngModelChange)="status = $event; load()"><option value="">Todos</option><option value="DRAFT">Borrador</option><option value="POSTED">Contabilizado</option></select></label>
+  @if (!accounts()) { <button class="btn btn--ghost" type="button" (click)="loadAccounts()">Cargar cuentas</button> }</div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Fecha contable</th><th>Descripción</th><th class="number">Debe</th><th class="number">Haber</th><th>Estado</th><th aria-label="Acciones"></th></tr></thead>
+  <tbody>@for (item of result()?.data ?? []; track item.id) {
+    <tr><td>{{ formatDate(item.accountingDate) }}</td><td>{{ item.description }}</td><td class="number">{{ total(item.lines, 'debit') }}</td><td class="number">{{ total(item.lines, 'credit') }}</td>
+    <td><span class="badge" [class.badge--warn]="item.status === 'DRAFT'" [class.badge--ok]="item.status === 'POSTED'">{{ item.status === 'DRAFT' ? 'Borrador' : 'Contabilizado' }}</span></td>
+    <td><div class="row-actions">
+      @if (canWrite() && item.status === 'DRAFT') {
+        <button class="row-action" type="button" (click)="openEdit(item)" [disabled]="busy()">Editar</button>
+        <button class="row-action" type="button" (click)="askAction(item, 'post')" [disabled]="busy()">Contabilizar</button>
+      } @else if (canWrite() && item.status === 'POSTED') {
+        <button class="row-action row-action--danger" type="button" (click)="askAction(item, 'reverse')" [disabled]="busy()">Revertir</button>
+      }
+    </div></td></tr>
+  } @empty { <tr><td colspan="6" class="empty">{{ loading() ? 'Cargando…' : 'No hay asientos manuales para mostrar.' }}</td></tr> }</tbody></table></div>
+  @if (result(); as page) { <footer class="pagination"><span>{{ page.total }} asientos</span><div class="pagination__actions"><button class="btn btn--ghost" type="button" (click)="load(page.page - 1)" [disabled]="loading() || page.page <= 1">Anterior</button><button class="btn btn--ghost" type="button" (click)="load(page.page + 1)" [disabled]="loading() || page.page >= page.totalPages">Siguiente</button></div></footer> }
+</section>
+@if (formOpen()) {
+  <div class="backdrop"><form class="dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="journal-form-title" #draftForm="ngForm" (ngSubmit)="save(draftForm)">
+    <header class="dialog__head"><h2 id="journal-form-title">{{ editing() ? 'Editar borrador' : 'Nuevo borrador' }}</h2><button class="dialog__close" type="button" (click)="formOpen.set(false)" [disabled]="busy()" aria-label="Cerrar">×</button></header>
+    <div class="dialog__body">
+      <div class="form-grid">
+        <label class="field"><span>Fecha contable *</span><app-date-input [(ngModel)]="accountingDate" name="journalDate" required #date="ngModel"></app-date-input>@if (date.touched && date.invalid) { <small class="danger-text">Ingresa una fecha válida.</small> }</label>
+        <label class="field"><span>Descripción *</span><input class="input" [(ngModel)]="description" name="journalDescription" maxlength="200" required #label="ngModel" [attr.aria-invalid]="label.touched && !description.trim() ? 'true' : null">@if (label.touched && !description.trim()) { <small class="danger-text">Ingresa la descripción.</small> }</label>
+      </div>
+      <div class="form-section">
+        <div class="form-section__head"><h3>Debe y Haber</h3><button class="btn btn--ghost" type="button" (click)="addLine()" [disabled]="busy() || lines.length >= maxLines || !accounts()">Agregar línea</button></div>
+        <div class="line-list">@for (line of lines; track line; let index = $index) {
+          <div class="line-item accounting-line">
+            <label class="field product-field"><span>Cuenta {{ index + 1 }}</span><select class="input" [(ngModel)]="line.accountId" [name]="'journalAccount' + index" required><option value="">Seleccionar</option>
+              @if (line.accountId && !accountExists(line.accountId)) { <option [value]="line.accountId">{{ line.accountCode }} {{ line.accountName }} · No disponible para contabilizar</option> }
+              @for (account of usableAccounts(); track account.id) { <option [value]="account.id">{{ account.code }} · {{ account.name }}</option> }
+            </select></label>
+            <label class="field"><span>Debe</span><input appMoney class="input" [(ngModel)]="line.debitAmount" [name]="'journalDebit' + index" required></label>
+            <label class="field"><span>Haber</span><input appMoney class="input" [(ngModel)]="line.creditAmount" [name]="'journalCredit' + index" required></label>
+            <button class="icon-button" type="button" (click)="removeLine(line)" [disabled]="busy()" [attr.aria-label]="'Quitar línea ' + (index + 1)">×</button>
+            @if (line.accountId || draftForm.submitted) { @for (issue of lineIssues(line, false); track issue) { <small class="danger-text accounting-line__error">{{ issue }}</small> } }
+          </div>
+        } @empty { <p class="muted">Puedes guardar el borrador sin líneas.</p> }</div>
+        <div class="summary-box">
+          <div class="summary-row"><span>Total Debe</span><strong>{{ total(lines, 'debit') }}</strong></div>
+          <div class="summary-row"><span>Total Haber</span><strong>{{ total(lines, 'credit') }}</strong></div>
+          <div class="summary-row summary-row--total"><span>Diferencia</span><strong [class.danger-text]="total(lines, 'difference') !== '0.00'">{{ total(lines, 'difference') }}</strong></div>
+        </div>
+      </div>
+      @if (actionError()) { <div class="notice notice--error" role="alert">{{ actionError() }}</div> }
+    </div>
+    <footer class="dialog__foot"><button class="btn btn--ghost" type="button" (click)="formOpen.set(false)" [disabled]="busy()">Cancelar</button><button class="btn btn--primary" type="submit" [disabled]="busy()">Guardar borrador</button></footer>
+  </form></div>
+}
+@if (pending(); as action) {
+  <div class="backdrop"><section class="dialog dialog--small" role="dialog" aria-modal="true" aria-labelledby="journal-action-title">
+    <header class="dialog__head"><h2 id="journal-action-title">{{ action.kind === 'post' ? 'Contabilizar asiento' : 'Revertir asiento' }}</h2></header>
+    <div class="dialog__body"><p><strong>{{ action.item.description }}</strong> · {{ formatDate(action.item.accountingDate) }}</p>
+      @if (action.kind === 'post') { <p>Se registrará en el periodo de su fecha contable. Ya no podrá editarse.</p> }
+      @else { <p>Se registrará un contraasiento con la fecha contable de hoy. El asiento original se conserva.</p><label class="field"><span>Motivo *</span><textarea class="input" maxlength="200" [(ngModel)]="reason" [disabled]="busy()"></textarea></label> }
+      @if (actionError()) { <div class="notice notice--error" role="alert">{{ actionError() }}</div> }
+    </div>
+    <footer class="dialog__foot"><button class="btn btn--ghost" type="button" (click)="pending.set(null)" [disabled]="busy()">Cancelar</button><button class="btn btn--primary" type="button" (click)="confirmAction()" [disabled]="busy()">{{ action.kind === 'post' ? 'Contabilizar' : 'Revertir' }}</button></footer>
+  </section></div>
+}

@@ -60,3 +60,6 @@
     grid-template-columns: 1fr;
   }
 }
+.accounting-line__error { grid-column: 1 / -1; }
+.accounting-report-meta { padding: 12px 16px; color: var(--muted); }
+.accounting-line .field { min-width: 0; }

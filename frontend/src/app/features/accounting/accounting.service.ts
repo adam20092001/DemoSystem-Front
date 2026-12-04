@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, expand, reduce } from 'rxjs';
 import { ApiClient, QueryParams } from '../../core/http/api-client.service';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import {
@@ -24,6 +24,12 @@ export class AccountingService {
   }
 
   listChartAccounts(query: object): Observable<PaginatedResponse<ChartAccount>> { return this.api.get('chart-of-accounts', queryParams(query)); }
+  allChartAccounts(): Observable<ChartAccount[]> {
+    return this.listChartAccounts({ page: 1, limit: 100 }).pipe(
+      expand(result => result.page < result.totalPages ? this.listChartAccounts({ page: result.page + 1, limit: 100 }) : []),
+      reduce((accounts, result) => [...accounts, ...result.data], [] as ChartAccount[]),
+    );
+  }
   createChartAccount(body: { code: string; name: string; type: string; parentId?: string; isPostable?: boolean }): Observable<ChartAccount> { return this.api.post('chart-of-accounts', body); }
   updateChartAccount(id: string, body: { name?: string; type?: string; parentId?: string | null; isPostable?: boolean }): Observable<ChartAccount> { return this.api.patch(`chart-of-accounts/${id}`, body); }
   setChartAccountActive(id: string, active: boolean): Observable<ChartAccount> { return this.api.post(`chart-of-accounts/${id}/${active ? 'activate' : 'deactivate'}`, {}); }

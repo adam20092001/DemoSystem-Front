@@ -79,14 +79,14 @@
       </select>
     </label>
     <label class="field">
-      <span>Desde</span>
+      <span>Registrado desde</span>
       <app-date-input
         name="accountingPostedFrom"
         [(ngModel)]="postedFrom"
       ></app-date-input>
     </label>
     <label class="field">
-      <span>Hasta</span>
+      <span>Registrado hasta</span>
       <app-date-input
         name="accountingPostedTo"
         [(ngModel)]="postedTo"
@@ -104,7 +104,7 @@
     <table class="data-table accounting-table">
       <thead>
         <tr>
-          <th>Fecha</th>
+          <th>Fecha contable</th>
           <th>Descripción</th>
           <th>Origen</th>
           <th>Movimiento</th>
@@ -124,7 +124,7 @@
         </tr>
         } @else { @for (entry of entries()!.data; track entry.id) {
         <tr>
-          <td>{{ formatDate(entry.postedAt) }}</td>
+          <td>{{ formatAccountingDate(entry.accountingDate) }}<br><small class="muted">{{ entry.accountingDate.slice(0, 7) }} / {{ entry.journalNumber }}</small></td>
           <td><strong>{{ entry.description }}</strong></td>
           <td>{{ sourceLabel(entry.sourceType) }}</td>
           <td>
@@ -255,7 +255,11 @@
     <div class="dialog__body">
       <div class="detail-grid">
         <div class="detail-card">
-          <span>Fecha</span>
+          <span>Fecha contable</span>
+          <strong>{{ formatAccountingDate(detail()!.accountingDate) }}</strong>
+        </div>
+        <div class="detail-card">
+          <span>Registrado el</span>
           <strong>{{ formatDate(detail()!.postedAt) }}</strong>
         </div>
         <div class="detail-card">
@@ -277,7 +281,7 @@
 
       @if (detail()!.eventType === 'REVERSAL') {
       <div class="reversal-note">
-        Este movimiento revierte automáticamente una operación anterior.
+        Este asiento revierte un asiento anterior. @if (detail()!.reversesEntryId; as original) { <button class="btn btn--quiet" type="button" (click)="openDetail(original)" [disabled]="loadingDetail()">Ver asiento original</button> }
       </div>
       }
 
@@ -315,8 +319,8 @@
             <tfoot>
               <tr>
                 <th>Total</th>
-                <th class="number">{{ formatMoney(detailDebit()) }}</th>
-                <th class="number">{{ formatMoney(detailCredit()) }}</th>
+                <th class="number">{{ detailTotal('debit') }}</th>
+                <th class="number">{{ detailTotal('credit') }}</th>
               </tr>
             </tfoot>
           </table>

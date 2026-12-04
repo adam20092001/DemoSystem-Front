@@ -3,7 +3,7 @@ import { DateInputComponent } from '../../shared/date-input.component';
 import { visibleErrorSignal } from '../../core/notifications/notification.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Observable, finalize, forkJoin, take } from 'rxjs';
+import { Observable, finalize, forkJoin, of, take } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import { saveDownload } from '../../core/http/file-download';
@@ -23,7 +23,7 @@ import {
   UpdateQuoteRequest,
 } from './commercial.model';
 import { CommercialService } from './commercial.service';
-import { LocationOption, LocationsService } from '../inventory/locations.service';
+import { LocationOption, LocationsService, StockByLocation } from '../inventory/locations.service';
 import {
   money,
   quantity,
@@ -55,6 +55,10 @@ export class QuotesPage implements OnInit {
   private readonly locationsApi = inject(LocationsService);
   protected readonly locationOptions = signal<LocationOption[]>([]);
   protected conversionLocations: Record<string, string> = {};
+  protected readonly conversionStock = signal<Record<string, StockByLocation>>({});
+  protected readonly conversionStockLoading = signal(false);
+  protected readonly conversionStockError = signal(false);
+  private conversionRequest = 0;
 
   protected readonly canWrite = computed(() => ['ADMIN', 'SELLER'].includes(this.auth.role()));
   protected readonly result = signal<PaginatedResponse<QuoteListItem> | null>(null);
@@ -232,18 +236,73 @@ export class QuotesPage implements OnInit {
   }
 
   protected openConversion(quote: QuoteListItem | QuoteDetail): void {
+    const request = ++this.conversionRequest;
     this.convertQuote.set(null);
     this.conversionLocations = {};
-    this.commercial.getQuote(quote.id).pipe(take(1)).subscribe({ next: detail => this.convertQuote.set(detail), error: error => this.error.set(requestErrorMessage(error)) });
+    this.conversionStock.set({});
+    this.commercial.getQuote(quote.id).pipe(take(1)).subscribe({ next: detail => {
+      if (request !== this.conversionRequest) return;
+      this.convertQuote.set(detail);
+      this.loadConversionStock();
+    }, error: error => { if (request === this.conversionRequest) this.error.set(requestErrorMessage(error)); } });
     this.conversionPaymentEnabled = false;
     this.conversionPayments = [];
     this.error.set(null);
+  }
+
+  protected loadConversionStock(): void {
+    const quote = this.convertQuote();
+    if (!quote) return;
+    const products = [...new Set(quote.items.filter(item => item.stockInfo).map(item => item.productId))];
+    this.conversionStockLoading.set(true);
+    this.conversionStockError.set(false);
+    forkJoin({
+      locations: products.length ? this.locationsApi.activeLocations() : of([] as LocationOption[]),
+      stocks: products.length ? forkJoin(products.map(id => this.locationsApi.stockByLocation(id))) : of([] as StockByLocation[]),
+    }).pipe(take(1)).subscribe({ next: ({ locations, stocks }) => {
+      if (this.convertQuote() !== quote) return;
+      this.locationOptions.set(locations);
+      this.conversionStock.set(Object.fromEntries(stocks.map(stock => [stock.productId, stock])));
+      const defaultLocation = locations.find(location => location.isDefault && location.warehouseIsDefault);
+      for (const id of products) {
+        if (!this.conversionLocations[id] && defaultLocation) this.conversionLocations[id] = defaultLocation.id;
+      }
+      this.conversionStockLoading.set(false);
+    }, error: () => {
+      if (this.convertQuote() !== quote) return;
+      this.conversionStockLoading.set(false);
+      this.conversionStockError.set(true);
+    } });
+  }
+
+  protected conversionLocationStock(productId: string, locationId: string): string | null {
+    const stock = this.conversionStock()[productId];
+    if (!stock || this.conversionStockLoading() || this.conversionStockError()) return null;
+    return stock.locations.find(row => row.location.id === locationId)?.quantity ?? '0';
+  }
+
+  protected conversionStockIssue(): string | null {
+    const quote = this.convertQuote();
+    if (!quote) return null;
+    if (this.conversionStockLoading()) return 'Espera a que se consulten las existencias.';
+    if (this.conversionStockError()) return 'No se pudieron consultar las existencias. Intenta nuevamente.';
+    for (const item of quote.items.filter(item => item.stockInfo)) {
+      const locationId = this.conversionLocations[item.productId];
+      if (!this.locationOptions().some(location => location.id === locationId)) return `Selecciona un almacén para ${item.productName}.`;
+      const stock = this.conversionLocationStock(item.productId, locationId);
+      if (stock === null) return 'Consulta las existencias antes de crear la venta.';
+      const requested = quote.items.filter(line => line.productId === item.productId).reduce((sum, line) => sum + Number(line.quantity), 0);
+      if (Number(stock) < requested) return `${item.productName} no tiene existencias suficientes en la ubicación elegida.`;
+    }
+    return null;
   }
 
   protected submitConversion(event: Event): void {
     event.preventDefault();
     const quote = this.convertQuote();
     if (!quote) return;
+    const stockIssue = this.conversionStockIssue();
+    if (stockIssue) { this.error.set(stockIssue); return; }
     let payments: PaymentRequest[] | undefined;
     if (this.conversionPaymentEnabled) {
       if (!this.conversionPayments.length || this.conversionPayments.length > 10) { this.error.set('Registra entre 1 y 10 pagos iniciales.'); return; }

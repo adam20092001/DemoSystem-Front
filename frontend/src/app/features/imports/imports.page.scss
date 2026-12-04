@@ -1,4 +1,7 @@
 :host { display: block; }
+.expense-supplier-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.expense-supplier-heading label { font-size:12px; }
+.expense-supplier-heading .btn { padding:4px 8px; font-size:12px; }
 .document-number { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 750; }
 .block { display: block; margin-top: 3px; }
 .uppercase { text-transform: uppercase; }

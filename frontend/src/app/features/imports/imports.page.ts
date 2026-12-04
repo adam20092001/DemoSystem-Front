@@ -20,6 +20,7 @@ import {
 import { ImportsService } from './imports.service';
 import { CountrySelectComponent } from '../../shared/country-select.component';
 import { PurchasesPage } from '../procurement/purchases.page';
+import { SuppliersPage } from '../procurement/suppliers.page';
 import { RouterLink } from '@angular/router';
 import { ImportIncoterm } from './imports.model';
 import { operationPayload as cleanOperation, shipmentPayload as cleanShipment } from './import-payload.util';
@@ -38,7 +39,7 @@ interface ReceiptOption { id: string; receiptId: string; date: string; quantity:
 
 @Component({
   selector: 'app-imports',
-  imports: [MoneyInputDirective, DateInputComponent, FormsModule, CountrySelectComponent, PurchasesPage, RouterLink, PurchaseDocumentsComponent, ImportReceivingComponent, CurrencySelectComponent],
+  imports: [MoneyInputDirective, DateInputComponent, FormsModule, CountrySelectComponent, PurchasesPage, SuppliersPage, RouterLink, PurchaseDocumentsComponent, ImportReceivingComponent, CurrencySelectComponent],
   templateUrl: './imports.page.html',
   styleUrls: ['../commercial/commercial-page.shared.scss', './imports.page.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,6 +57,13 @@ export class ImportsPage implements OnInit {
   private readonly receivingSummary = signal<ReceivingSummary | null>(null);
   private detailVersion = 0;
   protected readonly creatingPurchase = signal(false);
+  protected readonly creatingExpenseSupplier = signal(false);
+  protected openExpenseSupplier(): void { if (this.canChange() && this.expenseFormOpen()) this.creatingExpenseSupplier.set(true); }
+  protected expenseSupplierCreated(item: Supplier): void {
+    this.suppliers.update(items => [...items.filter(supplier => supplier.id !== item.id), item]);
+    this.expenseForm.supplierId = item.id;
+    this.creatingExpenseSupplier.set(false);
+  }
   protected readonly pendingCompletion = signal(false);
   protected readonly pendingShipmentAction = signal<{ kind: 'depart' | 'arrive'; shipment: ImportShipment } | null>(null);
   protected readonly choosingPurchase = signal<PurchaseInvoice | null>(null);

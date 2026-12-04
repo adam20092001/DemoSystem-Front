@@ -28,7 +28,7 @@ export interface StockByLocation {
   locations: Array<{ location: { id: string; code: string; name: string; warehouse: { id: string; code: string } }; quantity: string }>;
 }
 
-export interface LocationOption extends StockLocation { warehouseCode: string; warehouseName: string }
+export interface LocationOption extends StockLocation { warehouseCode: string; warehouseName: string; warehouseIsDefault?: boolean }
 
 @Injectable({ providedIn: 'root' })
 export class LocationsService {
@@ -65,7 +65,7 @@ export class LocationsService {
     return this.warehouses({ page: 1, limit: 100, status: 'ACTIVE' }).pipe(
       switchMap(result => result.data.length ? forkJoin(result.data.map(warehouse =>
         this.locations(warehouse.id, { page: 1, limit: 100, status: 'ACTIVE' }).pipe(
-          map(locations => locations.data.map(location => ({ ...location, warehouseCode: warehouse.code, warehouseName: warehouse.name }))),
+          map(locations => locations.data.map(location => ({ ...location, warehouseCode: warehouse.code, warehouseName: warehouse.name, warehouseIsDefault: warehouse.isDefault }))),
         ),
       )) : of([] as LocationOption[][])),
       map(groups => groups.flat()),

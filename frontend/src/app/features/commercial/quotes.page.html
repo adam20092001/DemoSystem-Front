@@ -60,11 +60,26 @@
   <div class="backdrop"><form class="dialog dialog--small" (submit)="submitConversion($event)">
     <header class="dialog__head"><div><p class="eyebrow">Nueva venta</p><h2>Convertir {{ quoteToConvert.number }}</h2></div><button class="dialog__close" type="button" (click)="convertQuote.set(null)">×</button></header>
     <div class="dialog__body">
-      @for (item of quoteToConvert.items; track item.id) { @if (item.stockInfo) { <label class="field"><span>{{ item.productName }} · ubicación de salida</span><select class="input" [name]="'quoteLocation' + item.id" [(ngModel)]="conversionLocations[item.productId]"><option value="">Principal / predeterminada</option>@for (location of locationOptions(); track location.id) { <option [value]="location.id">{{ location.warehouseCode }}/{{ location.code }}</option> }</select></label> } }
+      @if (conversionStockLoading()) { <p role="status" class="muted">Consultando existencias por almacén…</p> }
+      @if (conversionStockError()) { <p class="danger-text" role="alert">No se pudieron consultar las existencias.</p><button class="btn btn--ghost" type="button" (click)="loadConversionStock()">Reintentar</button> }
+      @for (item of quoteToConvert.items; track item.id) { @if (item.stockInfo) {
+        <label class="field conversion-stock-field"><span>{{ item.productName }} · almacén de salida</span>
+          <small class="muted">Cantidad solicitada: {{ formatQuantity(item.quantity, productFor(item.productId)?.unit?.allowDecimal ?? true) }} {{ item.unitAbbreviation }}</small>
+          <select class="input" [name]="'quoteLocation' + item.id" [(ngModel)]="conversionLocations[item.productId]" [disabled]="conversionStockLoading() || conversionStockError() || actionLoading()" required>
+            <option value="">Selecciona un almacén / ubicación</option>
+            @for (location of locationOptions(); track location.id) {
+              <option [value]="location.id">{{ location.warehouseName }} / {{ location.name }} · {{ conversionLocationStock(item.productId, location.id) === null ? 'Sin consultar' : formatQuantity(conversionLocationStock(item.productId, location.id)!, productFor(item.productId)?.unit?.allowDecimal ?? true) + ' ' + item.unitAbbreviation }}{{ conversionLocationStock(item.productId, location.id) !== null && +conversionLocationStock(item.productId, location.id)! < +item.quantity ? ' · Insuficiente' : '' }}</option>
+            }
+          </select>
+          @if (conversionLocations[item.productId] && conversionLocationStock(item.productId, conversionLocations[item.productId]) !== null) {
+            <small class="conversion-stock-available" [class.danger-text]="+conversionLocationStock(item.productId, conversionLocations[item.productId])! < +item.quantity" [class.ok-text]="+conversionLocationStock(item.productId, conversionLocations[item.productId])! >= +item.quantity">Existencias: {{ formatQuantity(conversionLocationStock(item.productId, conversionLocations[item.productId])!, productFor(item.productId)?.unit?.allowDecimal ?? true) }} {{ item.unitAbbreviation }}</small>
+          }
+        </label>
+      } }
       <label class="checkbox"><input type="checkbox" name="conversionPayment" [ngModel]="conversionPaymentEnabled" (ngModelChange)="toggleConversionPayment($event)"> Registrar pagos iniciales</label>
       @if (conversionPaymentEnabled) { @for (payment of conversionPayments; track payment.key; let index = $index) { <div class="form-grid"><label class="field"><span>Método {{ index + 1 }}</span><select class="input" [name]="'conversionMethod' + payment.key" [(ngModel)]="payment.method">@for (method of paymentMethods(); track method.id) { <option [ngValue]="method.code">{{ method.name }}</option> }</select></label><label class="field"><span>Monto</span><input appMoney class="input" [name]="'conversionAmount' + payment.key" [(ngModel)]="payment.amount" inputmode="decimal"></label><label class="field"><span>Referencia{{ selectedMethodRequiresReference(payment) ? ' *' : '' }}</span><input class="input" [name]="'conversionReference' + payment.key" [(ngModel)]="payment.reference" maxlength="100"></label><button class="icon-button" type="button" aria-label="Quitar pago" (click)="removeConversionPayment(payment.key)">×</button></div> } <button class="btn btn--ghost" type="button" (click)="addConversionPayment()" [disabled]="conversionPayments.length >= 10">＋ Otro método</button> }
       @if (error()) { <p class="danger-text">{{ error() }}</p> }
-    </div><footer class="dialog__foot"><button class="btn btn--ghost" type="button" (click)="convertQuote.set(null)">Cancelar</button><button class="btn btn--primary" type="submit" [disabled]="actionLoading()">{{ actionLoading() ? 'Creando…' : 'Crear venta' }}</button></footer>
+    </div><footer class="dialog__foot"><button class="btn btn--ghost" type="button" (click)="convertQuote.set(null)">Cancelar</button><button class="btn btn--primary" type="submit" [disabled]="actionLoading() || conversionStockLoading() || conversionStockError()">{{ actionLoading() ? 'Creando…' : 'Crear venta' }}</button></footer>
   </form></div>
 }
 
