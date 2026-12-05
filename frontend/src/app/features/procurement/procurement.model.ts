@@ -40,6 +40,9 @@ export type PurchasePurpose = 'RESALE_INVENTORY' | 'INTERNAL_CONSUMPTION' | 'FIX
 export type PurchaseLineTaxCategory = 'TAXED' | 'EXEMPT' | 'UNAFFECTED' | 'OTHER';
 export type PurchaseLineTaxBasis = 'TAX_INCLUDED' | 'TAX_EXCLUDED';
 
+export interface PaymentTermOption { id: string; code: string; name: string; days: number; active: boolean }
+export interface ExpenseCategoryOption { id: string; code: string; name: string; nature: string; active: boolean }
+
 export interface PurchaseInvoiceLineRequest {
   productId?: string;
   description?: string;
@@ -51,6 +54,8 @@ export interface PurchaseInvoiceLineRequest {
   taxCategory: PurchaseLineTaxCategory;
   taxBasis?: PurchaseLineTaxBasis;
   creditableTaxAmount?: string;
+  /** R7: categoría de gasto (solo gasto operativo con concepto libre). */
+  expenseCategoryId?: string | null;
 }
 
 export interface SavePurchaseInvoiceRequest {
@@ -66,6 +71,8 @@ export interface SavePurchaseInvoiceRequest {
   accountingDate?: string;
   dueDate?: string;
   paymentTermsDays?: number;
+  /** R7: condición de pago; el vencimiento lo calcula el servidor (emisión + días). null la retira al editar. */
+  paymentTermId?: string | null;
   lines?: PurchaseInvoiceLineRequest[];
 }
 
@@ -85,6 +92,8 @@ export interface PurchaseInvoiceLine extends PurchaseInvoiceLineRequest {
   creditableTaxAmount: string;
   lineTotal: string;
   isReceiptEligible: boolean | null;
+  expenseCategoryCode?: string | null;
+  expenseCategoryName?: string | null;
 }
 
 export interface PurchaseInvoice {
@@ -104,6 +113,9 @@ export interface PurchaseInvoice {
   accountingDate: string;
   dueDate: string | null;
   paymentTermsDays: number | null;
+  paymentTermId?: string | null;
+  paymentTermCode?: string | null;
+  paymentTermName?: string | null;
   currencyCode: string;
   subtotal: string;
   taxAmount: string;

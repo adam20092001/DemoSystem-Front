@@ -60,7 +60,7 @@
   <div class="backdrop"><section class="dialog dialog--small" role="dialog" aria-modal="true" aria-labelledby="journal-action-title">
     <header class="dialog__head"><h2 id="journal-action-title">{{ action.kind === 'post' ? 'Contabilizar asiento' : 'Revertir asiento' }}</h2></header>
     <div class="dialog__body"><p><strong>{{ action.item.description }}</strong> · {{ formatDate(action.item.accountingDate) }}</p>
-      @if (action.kind === 'post') { <p>Se registrará en el periodo de su fecha contable. Ya no podrá editarse.</p> }
+      @if (action.kind === 'post') { <p>Se registrará en el periodo de su fecha contable. Ya no podrá editarse.</p><label class="field"><span>Motivo reforzado (obligatorio, mínimo 20 caracteres, si el asiento afecta cuentas por cobrar/pagar, existencias, bancos o activos fijos)</span><textarea class="input" maxlength="300" [(ngModel)]="reason" [disabled]="busy()"></textarea></label> }
       @else { <p>Se registrará un contraasiento con la fecha contable de hoy. El asiento original se conserva.</p><label class="field"><span>Motivo *</span><textarea class="input" maxlength="200" [(ngModel)]="reason" [disabled]="busy()"></textarea></label> }
       @if (actionError()) { <div class="notice notice--error" role="alert">{{ actionError() }}</div> }
     </div>

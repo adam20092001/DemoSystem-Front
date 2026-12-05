@@ -3,6 +3,7 @@ import { DateInputComponent } from '../../shared/date-input.component';
 import { visibleErrorSignal } from '../../core/notifications/notification.service';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { R7Service } from '../integrated/r7.service';
 import { finalize, take } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
@@ -32,6 +33,7 @@ type PaymentsTab = 'payments' | 'receivables';
 export class PaymentsPage implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly commercial = inject(CommercialService);
+  private readonly r7 = inject(R7Service);
   private readonly paymentMethodsService = inject(PaymentMethodsService);
   protected readonly canWrite = computed(() => ['ADMIN', 'SELLER'].includes(this.auth.role()));
   protected readonly isAdmin = computed(() => this.auth.role() === 'ADMIN');
@@ -61,6 +63,12 @@ export class PaymentsPage implements OnInit {
   protected cancellationReason = '';
   protected registerMethod: PaymentMethod = 'CASH';
   protected registerAmount = '';
+  protected registerFinancialAccountId = '';
+  protected registerOriginalAmount = '';
+  protected registerRate = '';
+  protected readonly financialAccounts = signal<Array<{ id: string; code: string; name: string; currencyCode: string; status: string }>>([]);
+  protected selectedAccountIsForeign(): boolean { const a = this.financialAccounts().find(x => x.id === this.registerFinancialAccountId); return !!a && a.currencyCode !== 'PEN'; }
+  protected syncForeignAmount(): void { const o = Number(this.registerOriginalAmount); const r = Number(this.registerRate); if (o > 0 && r > 0) this.registerAmount = (Math.round(o * r * 100) / 100).toFixed(2); }
   protected registerReference = '';
 
   ngOnInit(): void {
@@ -95,6 +103,8 @@ export class PaymentsPage implements OnInit {
     this.receivablePayment.set(item);
     this.registerMethod = this.paymentMethods().find(method => method.code === 'CASH')?.code ?? this.paymentMethods()[0]?.code ?? '';
     this.registerAmount = item.balanceDue;
+    this.registerFinancialAccountId = ''; this.registerOriginalAmount = ''; this.registerRate = '';
+    this.r7.get('treasury/accounts').pipe(take(1)).subscribe({ next: rows => this.financialAccounts.set(rows.filter((a: { status: string }) => a.status === 'ACTIVE')), error: () => this.financialAccounts.set([]) });
     this.registerReference = '';
     this.error.set(null);
   }
@@ -108,7 +118,7 @@ export class PaymentsPage implements OnInit {
     if (Number(this.registerAmount) > Number(item.balanceDue)) { this.error.set('El pago no puede superar el saldo pendiente.'); return; }
     if (requiresPaymentReference(this.paymentMethods(), this.registerMethod) && !this.registerReference.trim()) { this.error.set('Ingresa la referencia del pago.'); return; }
     this.actionLoading.set(true);
-    this.commercial.registerPayment(item.saleId, { method: this.registerMethod, amount: this.registerAmount.trim(), ...(this.registerReference.trim() ? { reference: this.registerReference.trim() } : {}) }).pipe(take(1), finalize(() => this.actionLoading.set(false))).subscribe({
+    this.commercial.registerPayment(item.saleId, { method: this.registerMethod, amount: this.registerAmount.trim(), ...(this.registerReference.trim() ? { reference: this.registerReference.trim() } : {}), ...(this.registerFinancialAccountId ? { financialAccountId: this.registerFinancialAccountId } : {}), ...(this.selectedAccountIsForeign() ? { originalAmount: this.registerOriginalAmount.trim(), originalCurrencyCode: this.financialAccounts().find(x => x.id === this.registerFinancialAccountId)?.currencyCode, exchangeRate: this.registerRate.trim() } : {}) }).pipe(take(1), finalize(() => this.actionLoading.set(false))).subscribe({
       next: result => { this.receivablePayment.set(null); this.notice.set(`Pago registrado en ${result.sale.number}. Saldo: ${money(result.sale.balanceDue)}.`); this.loadPayments(1); this.loadReceivables(this.receivables()?.page ?? 1); },
       error: error => this.error.set(requestErrorMessage(error)),
     });

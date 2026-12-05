@@ -88,6 +88,14 @@ export class AppShellComponent implements OnInit {
     { label: 'Estados financieros', route: '/financial-statements', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Asientos manuales', route: '/manual-journals', icon: 'file', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Libros contables', route: '/accounting-reports', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
+    { label: 'Tesorería', route: '/treasury', icon: 'wallet', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT', 'SELLER'] },
+    { label: 'Cuentas por cobrar', route: '/receivables', icon: 'wallet', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT', 'SELLER'] },
+    { label: 'Anticipos y gastos', route: '/payables', icon: 'clipboard', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT', 'PURCHASING'] },
+    { label: 'Valorización y costos', route: '/valuation', icon: 'box', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT', 'WAREHOUSE'] },
+    { label: 'Capitalización de importaciones', route: '/import-capitalization', icon: 'truck', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT', 'PURCHASING'] },
+    { label: 'Moneda extranjera', route: '/fx', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
+    { label: 'Activos fijos', route: '/fixed-assets', icon: 'layers', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
+    { label: 'Conciliaciones', route: '/controls', icon: 'book', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Reportes', route: '/reports', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'SELLER'] },
     { label: 'Comprobantes', route: '/electronic-documents', icon: 'invoice', roles: ['ADMIN', 'SELLER', 'MANAGEMENT'] },
     { label: 'Usuarios', route: '/users', icon: 'users', roles: ['ADMIN'] },
@@ -96,9 +104,9 @@ export class AppShellComponent implements OnInit {
 
   private readonly navSections: NavigationSection[] = [
     { label: 'Operación', items: this.nav.filter(item => ['/dashboard', '/pos', '/quotes', '/sales'].includes(item.route)) },
-    { label: 'Catálogo', items: this.nav.filter(item => ['/products', '/inventory', '/warehouses', '/transfers', '/inventory-valuation', '/customers'].includes(item.route)) },
-    { label: 'Compras', items: this.nav.filter(item => ['/suppliers', '/purchases', '/purchase-receiving', '/accounts-payable', '/imports', '/import-reports'].includes(item.route)) },
-    { label: 'Finanzas', items: this.nav.filter(item => ['/payments', '/accounting', '/chart-of-accounts', '/accounting-periods', '/fiscal-years', '/financial-statements', '/manual-journals', '/accounting-reports', '/reports', '/electronic-documents', '/sire-demo'].includes(item.route)) },
+    { label: 'Catálogo', items: this.nav.filter(item => ['/products', '/inventory', '/warehouses', '/transfers', '/inventory-valuation', '/valuation', '/customers'].includes(item.route)) },
+    { label: 'Compras', items: this.nav.filter(item => ['/suppliers', '/purchases', '/purchase-receiving', '/accounts-payable', '/payables', '/imports', '/import-reports', '/import-capitalization'].includes(item.route)) },
+    { label: 'Finanzas', items: this.nav.filter(item => ['/payments', '/receivables', '/treasury', '/accounting', '/controls', '/fx', '/fixed-assets', '/chart-of-accounts', '/accounting-periods', '/fiscal-years', '/financial-statements', '/manual-journals', '/accounting-reports', '/reports', '/electronic-documents', '/sire-demo'].includes(item.route)) },
     { label: 'Administración', items: this.nav.filter(item => ['/users', '/settings'].includes(item.route)) },
   ];
 

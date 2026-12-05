@@ -11,7 +11,7 @@ import { CatalogService } from '../catalog/catalog.service';
 import { ProductListItem } from '../catalog/catalog.model';
 import { shortDate, money, requestErrorMessage } from '../commercial/commercial.util';
 import { ProcurementService } from './procurement.service';
-import { PurchaseInvoice, PurchaseInvoiceLineRequest, PurchaseReceiptsSummary, SavePurchaseInvoiceRequest, Supplier } from './procurement.model';
+import { ExpenseCategoryOption, PaymentTermOption, PurchaseInvoice, PurchaseInvoiceLineRequest, PurchaseReceiptsSummary, SavePurchaseInvoiceRequest, Supplier } from './procurement.model';
 import { LocationOption, LocationsService } from '../inventory/locations.service';
 import { CatalogPage } from '../catalog/catalog.page';
 import { SuppliersPage } from './suppliers.page';
@@ -43,6 +43,8 @@ export class PurchasesPage implements OnInit {
   protected readonly canCancelReceipt = computed(() => this.canReceive());
   protected readonly result = signal<PaginatedResponse<PurchaseInvoice> | null>(null);
   protected readonly suppliers = signal<Supplier[]>([]);
+  protected readonly paymentTerms = signal<PaymentTermOption[]>([]);
+  protected readonly expenseCategories = signal<ExpenseCategoryOption[]>([]);
   protected readonly products = signal<ProductListItem[]>([]);
   protected readonly selected = signal<PurchaseInvoice | null>(null);
   protected readonly receiptSummary = signal<PurchaseReceiptsSummary | null>(null);
@@ -89,6 +91,10 @@ export class PurchasesPage implements OnInit {
       if (!settings.taxEnabled) this.form.lines.forEach(line => { if (line.taxCategory === 'TAXED') line.taxCategory = 'UNAFFECTED'; });
     }, error: error => this.error.set(requestErrorMessage(error)) });
     if (this.canReceive()) this.locationsApi.activeLocations().pipe(take(1)).subscribe({ next: locations => this.locationOptions.set(locations), error: error => this.error.set(requestErrorMessage(error)) });
+    if (this.canDraft()) {
+      this.api.paymentTerms().pipe(take(1)).subscribe({ next: terms => this.paymentTerms.set(terms.filter(term => term.active)), error: error => this.error.set(requestErrorMessage(error)) });
+      this.api.expenseCategories().pipe(take(1)).subscribe({ next: categories => this.expenseCategories.set(categories.filter(category => category.active)), error: error => this.error.set(requestErrorMessage(error)) });
+    }
     const suppliers$ = this.api.listSuppliers({ page: 1, limit: 100, status: 'ACTIVE' });
     if (this.canDraft()) {
       forkJoin({ suppliers: suppliers$, products: this.catalog.listProducts({ page: 1, limit: 100, status: 'ACTIVE' }) }).pipe(take(1)).subscribe({
@@ -119,27 +125,38 @@ export class PurchasesPage implements OnInit {
       currencyCode: item.currencyCode, exchangeRate: item.exchangeRate, exchangeRateDate: item.exchangeRateDate,
       supplierId: item.supplierId, documentType: item.documentType, documentSeries: item.documentSeries ?? '',
       documentNumber: item.documentNumber, issueDate: item.issueDate, registrationDate: item.registrationDate,
-      accountingDate: item.accountingDate, dueDate: item.dueDate ?? '', paymentTermsDays: item.paymentTermsDays ?? undefined,
+      accountingDate: item.accountingDate, dueDate: item.dueDate ?? '', paymentTermsDays: item.paymentTermsDays ?? undefined, paymentTermId: item.paymentTermId ?? '',
       lines: item.lines.map(line => ({ productId: line.productId ?? '', description: line.descriptionSnapshot,
         unitLabel: line.unitNameSnapshot ?? line.unitCodeSnapshot ?? '', acquisitionKind: line.acquisitionKind, purchasePurpose: line.purchasePurpose,
         quantity: line.quantity, unitCost: line.unitCost, taxCategory: line.taxCategory,
-        taxBasis: line.taxBasis ?? undefined, creditableTaxAmount: line.creditableTaxAmount })),
+        taxBasis: line.taxBasis ?? undefined, creditableTaxAmount: line.creditableTaxAmount, expenseCategoryId: line.expenseCategoryId ?? '' })),
     };
     this.selected.set(null);
     this.formOpen.set(true);
   }
   protected addLine(): void { const line = emptyLine(); if (this.taxEnabled() === false) line.taxCategory = 'UNAFFECTED'; this.form.lines.push(line); }
   protected removeLine(index: number): void { this.form.lines.splice(index, 1); if (!this.form.lines.length) this.addLine(); }
+  /** R7: la categoría solo aplica a gasto operativo con concepto libre (nunca mercadería, activo fijo ni bien de catálogo). */
+  protected categoryAllowed(line: PurchaseInvoiceLineRequest): boolean { return line.purchasePurpose === 'OPERATING_EXPENSE' && !line.productId; }
+  protected lineScopeChanged(line: PurchaseInvoiceLineRequest): void { if (!this.categoryAllowed(line)) line.expenseCategoryId = ''; }
+  /** R7: con condición de pago, el vencimiento y el plazo siguen a la fecha de emisión (los calcula también el servidor). */
+  protected termChanged(): void {
+    const term = this.paymentTerms().find(item => item.id === this.form.paymentTermId);
+    if (!term) return;
+    this.form.paymentTermsDays = term.days;
+    this.form.dueDate = addDays(this.form.issueDate, term.days);
+  }
   protected productChanged(line: PurchaseInvoiceLineRequest): void {
     const product = this.products().find(item => item.id === line.productId);
     if (product) { line.description = product.name; line.acquisitionKind = product.productType === 'SERVICE' ? 'SERVICE' : 'GOOD'; }
+    this.lineScopeChanged(line);
   }
   protected save(): void {
     if (!this.baseCurrency()) { this.error.set('Espera a que termine de cargar la configuración de la compra.'); return; }
     if (!this.form.supplierId || !this.form.documentNumber || !this.form.issueDate || !this.form.lines.length) { this.error.set('Completa proveedor, documento, fecha y al menos una línea.'); return; }
     if (this.form.currencyCode && (!/^[A-Z]{3}$/.test(this.form.currencyCode) || !(Number(this.form.exchangeRate) > 0))) { this.error.set('Indica una moneda de tres letras y un tipo de cambio mayor a cero.'); return; }
-    const lines = this.form.lines.map(line => ({ ...line, productId: line.productId || undefined, description: line.description?.trim() || undefined, unitLabel: line.unitLabel?.trim() || undefined, taxBasis: line.taxCategory === 'TAXED' ? line.taxBasis : undefined, creditableTaxAmount: line.creditableTaxAmount || '0.00' }));
-    const body: SavePurchaseInvoiceRequest = { ...this.form, documentSeries: this.form.documentSeries?.trim() || undefined, registrationDate: this.form.registrationDate || undefined, accountingDate: this.form.accountingDate || undefined, dueDate: this.form.dueDate || undefined, paymentTermsDays: this.form.paymentTermsDays || undefined, lines };
+    const lines = this.form.lines.map(line => ({ ...line, productId: line.productId || undefined, description: line.description?.trim() || undefined, unitLabel: line.unitLabel?.trim() || undefined, taxBasis: line.taxCategory === 'TAXED' ? line.taxBasis : undefined, creditableTaxAmount: line.creditableTaxAmount || '0.00', expenseCategoryId: this.categoryAllowed(line) && line.expenseCategoryId ? line.expenseCategoryId : undefined }));
+    const body: SavePurchaseInvoiceRequest = { ...this.form, documentSeries: this.form.documentSeries?.trim() || undefined, registrationDate: this.form.registrationDate || undefined, accountingDate: this.form.accountingDate || undefined, dueDate: this.form.paymentTermId ? undefined : this.form.dueDate || undefined, paymentTermsDays: this.form.paymentTermId ? undefined : this.form.paymentTermsDays || undefined, paymentTermId: this.form.paymentTermId || (this.editingId() ? null : undefined), lines };
     this.saving.set(true); this.error.set(null);
     const request = this.editingId()
       ? this.api.updatePurchase(this.editingId()!, { ...body, supplierId: undefined })
@@ -191,6 +208,7 @@ export class PurchasesPage implements OnInit {
   protected next(): void { const r = this.result(); if (r && r.page < r.totalPages) this.load(r.page + 1); }
 }
 
+function addDays(date: string, days: number): string { const base = new Date(`${date}T00:00:00.000Z`); base.setUTCDate(base.getUTCDate() + days); return base.toISOString().slice(0, 10); }
 function today(): string { return new Date().toISOString().slice(0, 10); }
-function emptyLine(): PurchaseInvoiceLineRequest { return { productId: '', description: '', unitLabel: '', acquisitionKind: 'GOOD', purchasePurpose: 'RESALE_INVENTORY', quantity: '1', unitCost: '0.00', taxCategory: 'TAXED', taxBasis: 'TAX_EXCLUDED', creditableTaxAmount: '0.00' }; }
-function emptyPurchaseForm(): PurchaseForm { const date = today(); return { supplierId: '', documentType: 'FACTURA', documentSeries: '', documentNumber: '', issueDate: date, registrationDate: date, accountingDate: date, dueDate: '', paymentTermsDays: undefined, lines: [emptyLine()] }; }
+function emptyLine(): PurchaseInvoiceLineRequest { return { productId: '', description: '', unitLabel: '', acquisitionKind: 'GOOD', purchasePurpose: 'RESALE_INVENTORY', quantity: '1', unitCost: '0.00', taxCategory: 'TAXED', taxBasis: 'TAX_EXCLUDED', creditableTaxAmount: '0.00', expenseCategoryId: '' }; }
+function emptyPurchaseForm(): PurchaseForm { const date = today(); return { supplierId: '', documentType: 'FACTURA', documentSeries: '', documentNumber: '', issueDate: date, registrationDate: date, accountingDate: date, dueDate: '', paymentTermsDays: undefined, paymentTermId: '', lines: [emptyLine()] }; }

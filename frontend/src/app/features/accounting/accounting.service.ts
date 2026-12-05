@@ -109,7 +109,7 @@ export class AccountingService {
   getManualJournal(id: string): Observable<ManualJournalDraft> { return this.api.get(`accounting/manual-entries/${id}`); }
   createManualJournal(body: { accountingDate: string; description: string; entryKind?: string; relatedEntryId?: string; lines: Array<{ accountId: string; debitAmount: string; creditAmount: string }> }): Observable<ManualJournalDraft> { return this.api.post('accounting/manual-entries', body); }
   updateManualJournal(id: string, body: object): Observable<ManualJournalDraft> { return this.api.patch(`accounting/manual-entries/${id}`, body); }
-  postManualJournal(id: string): Observable<ManualJournalDraft> { return this.api.post(`accounting/manual-entries/${id}/post`, {}); }
+  postManualJournal(id: string, controlAccountReason?: string): Observable<ManualJournalDraft> { return this.api.post(`accounting/manual-entries/${id}/post`, controlAccountReason ? { controlAccountReason } : {}); }
   reverseManualJournal(id: string, reason: string): Observable<ManualJournalDraft> { return this.api.post(`accounting/manual-entries/${id}/reverse`, { reason }); }
 
   journalReport(query: object): Observable<JournalReport> { return this.api.get('accounting/reports/journal', queryParams(query)); }
