@@ -6,13 +6,13 @@ import { finalize, take } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import { dateTime, requestErrorMessage } from '../commercial/commercial.util';
-import { AccountingPeriod } from './accounting.model';
+import { AccountingPeriod, CloseChecklist } from './accounting.model';
 import { AccountingService } from './accounting.service';
 
 @Component({ selector: 'app-accounting-periods', imports: [FormsModule, TitleCasePipe], templateUrl: './accounting-periods.page.html', styleUrls: ['../commercial/commercial-page.shared.scss', './accounting.page.scss'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class AccountingPeriodsPage implements OnInit {
   private readonly api = inject(AccountingService); protected readonly auth = inject(AuthService);
-  protected readonly canWrite = computed(() => this.auth.role() === 'ADMIN');
+  protected readonly canWrite = computed(() => ['ADMIN', 'ACCOUNTANT'].includes(this.auth.role() ?? ''));
   protected readonly result = signal<PaginatedResponse<AccountingPeriod> | null>(null); protected readonly loading = signal(false); protected readonly error = signal<string | null>(null); protected readonly notice = signal<string | null>(null);
   protected year: number | null = null;
   protected status = '';
@@ -22,6 +22,9 @@ export class AccountingPeriodsPage implements OnInit {
   protected createMonth = Number(limaDate().slice(5, 7));
   protected readonly createOpen = signal(false);
   protected readonly pending = signal<AccountingPeriod | null>(null);
+  protected readonly checklist = signal<CloseChecklist | null>(null);
+  protected acknowledge = false;
+  protected reason = '';
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
   ngOnInit(): void { this.load(); }
@@ -53,15 +56,26 @@ export class AccountingPeriodsPage implements OnInit {
   }
   protected askChange(item: AccountingPeriod): void {
     if (!this.canWrite() || this.busy()) return;
-    this.actionError.set(null); this.pending.set(item);
+    this.actionError.set(null); this.checklist.set(null); this.acknowledge = false; this.reason = ''; this.pending.set(item);
+    if (item.status === 'OPEN' && item.month !== 12) {
+      this.api.periodChecklist(item.id).pipe(take(1)).subscribe({ next: c => this.checklist.set(c), error: e => this.actionError.set(requestErrorMessage(e)) });
+    }
   }
   protected change(): void {
     const item = this.pending();
     if (!item || !this.canWrite() || this.busy()) return;
-    const action = item.status === 'OPEN' ? 'close' : 'reopen';
-    this.run(this.api.changePeriodStatus(item.id, action), action === 'close' ? 'Periodo cerrado.' : 'Periodo reabierto.');
+    if (item.status === 'OPEN') {
+      const checklist = this.checklist();
+      if (item.month === 12) { this.actionError.set('Diciembre se cierra desde «Ejercicios contables» mediante el cierre anual.'); return; }
+      if (!checklist?.canClose) { this.actionError.set('Resuelva los bloqueantes antes de cerrar.'); return; }
+      if (checklist.warnings.length && !this.acknowledge) { this.actionError.set('Confirme las advertencias para cerrar.'); return; }
+      this.run(this.api.closePeriod(item.id, this.acknowledge), 'Periodo cerrado.');
+      return;
+    }
+    if (!this.reason.trim()) { this.actionError.set('Ingresa el motivo de la reapertura.'); return; }
+    this.run(this.api.reopenPeriod(item.id, this.reason.trim()), 'Periodo reabierto.');
   }
-  private run(request: ReturnType<AccountingService['createPeriod']>, message: string): void {
+  private run(request: import('rxjs').Observable<unknown>, message: string): void {
     this.busy.set(true); this.actionError.set(null);
     request.pipe(take(1), finalize(() => this.busy.set(false))).subscribe({
       next: () => { this.createOpen.set(false); this.pending.set(null); this.notice.set(message); this.load(this.result()?.page ?? 1); },

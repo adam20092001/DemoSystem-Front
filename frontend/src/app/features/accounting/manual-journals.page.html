@@ -27,6 +27,8 @@
     <div class="dialog__body">
       <div class="form-grid">
         <label class="field"><span>Fecha contable *</span><app-date-input [(ngModel)]="accountingDate" name="journalDate" required #date="ngModel"></app-date-input>@if (date.touched && date.invalid) { <small class="danger-text">Ingresa una fecha válida.</small> }</label>
+        <label class="field"><span>Tipo de asiento</span><select class="input" [(ngModel)]="entryKind" name="journalKind" (ngModelChange)="kindChanged()"><option value="STANDARD">Asiento manual</option><option value="ADJUSTMENT">Ajuste</option><option value="REGULARIZATION">Regularización</option></select></label>
+        @if (entryKind === 'REGULARIZATION') { <label class="field"><span>Asiento que corrige (opcional; puede ser de otro ejercicio)</span><select class="input" [(ngModel)]="relatedEntryId" name="journalRelated"><option value="">Sin vincular</option>@for (e of relatedEntries(); track e.id) { <option [value]="e.id">N.º {{ e.journalNumber }} · {{ e.accountingDate }} · {{ e.description }}</option> }</select></label> }
         <label class="field"><span>Descripción *</span><input class="input" [(ngModel)]="description" name="journalDescription" maxlength="200" required #label="ngModel" [attr.aria-invalid]="label.touched && !description.trim() ? 'true' : null">@if (label.touched && !description.trim()) { <small class="danger-text">Ingresa la descripción.</small> }</label>
       </div>
       <div class="form-section">

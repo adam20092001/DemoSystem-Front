@@ -9,7 +9,7 @@ import { AccountingService } from './accounting.service';
 import { displayAccountingAmount, limaDate, rangeIssue } from './accounting-validation';
 
 type ReportTab = 'journal' | 'ledger' | 'trial-balance';
-type ReportFilters = { accountingDateFrom: string; accountingDateTo: string; accountId?: string };
+type ReportFilters = { accountingDateFrom: string; accountingDateTo: string; accountId?: string; consolidated?: boolean; excludeClosingEntries?: boolean };
 
 @Component({ selector: 'app-accounting-reports', imports: [DateInputComponent, FormsModule], templateUrl: './accounting-reports.page.html', styleUrls: ['../commercial/commercial-page.shared.scss', './accounting.page.scss'], changeDetection: ChangeDetectionStrategy.OnPush })
 export class AccountingReportsPage implements OnInit {
@@ -29,6 +29,8 @@ export class AccountingReportsPage implements OnInit {
   protected dateTo = limaDate();
   protected dateFrom = this.dateTo.slice(0, 7) + '-01';
   protected accountId = '';
+  protected consolidated = false;
+  protected excludeClosing = false;
   private generation = 0;
 
   ngOnInit(): void { this.load(); this.loadAccounts(); }
@@ -56,7 +58,7 @@ export class AccountingReportsPage implements OnInit {
       this.error.set(issue ?? (event ? 'Selecciona una cuenta para consultar el Mayor.' : null));
       return;
     }
-    this.fetch(tab, { accountingDateFrom: this.dateFrom, accountingDateTo: this.dateTo, ...(tab === 'ledger' ? { accountId: this.accountId } : {}) }, 1);
+    this.fetch(tab, { accountingDateFrom: this.dateFrom, accountingDateTo: this.dateTo, ...(tab === 'ledger' ? { accountId: this.accountId, ...(this.consolidated ? { consolidated: true } : {}) } : {}), ...(tab !== 'journal' && this.excludeClosing ? { excludeClosingEntries: true } : {}) }, 1);
   }
   protected page(number: number): void {
     const filters = this.applied();
@@ -93,7 +95,7 @@ export class AccountingReportsPage implements OnInit {
     });
   }
   protected sourceLabel(source: string): string {
-    return ({ SALE: 'Venta', PAYMENT: 'Cobro', PURCHASE: 'Compra', PURCHASE_RECEIPT: 'Recepción', SUPPLIER_PAYMENT: 'Pago a proveedor', MANUAL: 'Asiento manual', COGS: 'Costo de ventas' } as Record<string, string>)[source] ?? 'Otro';
+    return ({ SALE: 'Venta', PAYMENT: 'Cobro', PURCHASE: 'Compra', PURCHASE_RECEIPT: 'Recepción', SUPPLIER_PAYMENT: 'Pago a proveedor', MANUAL: 'Asiento manual', COGS: 'Costo de ventas', OPENING: 'Apertura', CLOSING_RESULT: 'Cierre: resultado', CLOSING_TRANSFER: 'Cierre: traslado' } as Record<string, string>)[source] ?? 'Otro';
   }
   protected balanceStatus(value: boolean | null): string {
     return value === null ? 'No aplica' : value ? 'Cuadrado' : 'Descuadrado';

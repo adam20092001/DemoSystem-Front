@@ -84,6 +84,8 @@ export class AppShellComponent implements OnInit {
     { label: 'Contabilidad', route: '/accounting', icon: 'book', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Plan de cuentas', route: '/chart-of-accounts', icon: 'layers', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Periodos contables', route: '/accounting-periods', icon: 'calendar', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
+    { label: 'Ejercicios contables', route: '/fiscal-years', icon: 'calendar', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
+    { label: 'Estados financieros', route: '/financial-statements', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Asientos manuales', route: '/manual-journals', icon: 'file', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Libros contables', route: '/accounting-reports', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'ACCOUNTANT'] },
     { label: 'Reportes', route: '/reports', icon: 'chart', roles: ['ADMIN', 'MANAGEMENT', 'SELLER'] },
@@ -96,7 +98,7 @@ export class AppShellComponent implements OnInit {
     { label: 'Operación', items: this.nav.filter(item => ['/dashboard', '/pos', '/quotes', '/sales'].includes(item.route)) },
     { label: 'Catálogo', items: this.nav.filter(item => ['/products', '/inventory', '/warehouses', '/transfers', '/inventory-valuation', '/customers'].includes(item.route)) },
     { label: 'Compras', items: this.nav.filter(item => ['/suppliers', '/purchases', '/purchase-receiving', '/accounts-payable', '/imports', '/import-reports'].includes(item.route)) },
-    { label: 'Finanzas', items: this.nav.filter(item => ['/payments', '/accounting', '/chart-of-accounts', '/accounting-periods', '/manual-journals', '/accounting-reports', '/reports', '/electronic-documents', '/sire-demo'].includes(item.route)) },
+    { label: 'Finanzas', items: this.nav.filter(item => ['/payments', '/accounting', '/chart-of-accounts', '/accounting-periods', '/fiscal-years', '/financial-statements', '/manual-journals', '/accounting-reports', '/reports', '/electronic-documents', '/sire-demo'].includes(item.route)) },
     { label: 'Administración', items: this.nav.filter(item => ['/users', '/settings'].includes(item.route)) },
   ];
 

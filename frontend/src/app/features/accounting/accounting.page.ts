@@ -115,7 +115,7 @@ export class AccountingPage implements OnInit {
   }
 
   protected sourceLabel(value: AccountingSourceType): string {
-    return ({ SALE: 'Venta', PAYMENT: 'Pago de cliente', MANUAL: 'Asiento manual', PURCHASE: 'Compra', PURCHASE_RECEIPT: 'Recepción de compra', SUPPLIER_PAYMENT: 'Pago a proveedor', COGS: 'Costo de ventas' })[value];
+    return ({ SALE: 'Venta', PAYMENT: 'Pago de cliente', MANUAL: 'Asiento manual', PURCHASE: 'Compra', PURCHASE_RECEIPT: 'Recepción de compra', SUPPLIER_PAYMENT: 'Pago a proveedor', COGS: 'Costo de ventas', OPENING: 'Apertura (saldos iniciales)', CLOSING_RESULT: 'Cierre: determinación del resultado', CLOSING_TRANSFER: 'Cierre: traslado a resultados acumulados' })[value];
   }
 
   protected eventLabel(value: AccountingEventType): string {
@@ -126,6 +126,7 @@ export class AccountingPage implements OnInit {
     return {
       ASSET: 'Activo',
       LIABILITY: 'Pasivo',
+      MEMO: 'De orden / transitoria',
       REVENUE: 'Ingreso',
       CONTRA_REVENUE: 'Descuento sobre ventas',
       EQUITY: 'Patrimonio',
