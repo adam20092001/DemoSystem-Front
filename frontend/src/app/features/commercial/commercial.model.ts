@@ -175,6 +175,12 @@ export interface PaymentRequest {
   method: PaymentMethod;
   amount: string;
   reference?: string;
+  /** R7: cuenta financiera que recibe el cobro (opcional). */
+  financialAccountId?: string;
+  /** R7 (D-01): cobro en moneda extranjera; `amount` es el equivalente en moneda funcional. */
+  originalAmount?: string;
+  originalCurrencyCode?: string;
+  exchangeRate?: string;
 }
 
 export interface Payment {

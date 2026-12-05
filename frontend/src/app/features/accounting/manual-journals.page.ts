@@ -157,7 +157,7 @@ export class ManualJournalsPage implements OnInit {
     }
     this.actionError.set(null);
     this.busy.set(true);
-    const request = pending.kind === 'post' ? this.api.postManualJournal(pending.item.id) : this.api.reverseManualJournal(pending.item.id, reason);
+    const request = pending.kind === 'post' ? this.api.postManualJournal(pending.item.id, reason) : this.api.reverseManualJournal(pending.item.id, reason);
     request.pipe(take(1), finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.pending.set(null);

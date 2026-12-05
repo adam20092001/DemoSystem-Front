@@ -4,7 +4,7 @@ import { ApiClient, QueryParams } from '../../core/http/api-client.service';
 import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import {
   AccountPayable, AgingReport, PayablesSummary, PurchaseInvoice, PurchaseReceipt,
-  PurchaseReceiptsSummary, ReconciliationReport, SavePurchaseInvoiceRequest,
+  PurchaseReceiptsSummary, ReconciliationReport, PaymentTermOption, ExpenseCategoryOption, SavePurchaseInvoiceRequest,
   SaveSupplierRequest, Supplier, SupplierPayment, ReceivableInvoice, ReceivableInvoiceDetail,
 } from './procurement.model';
 
@@ -21,6 +21,8 @@ export class ProcurementService {
   updateSupplier(id: string, body: Partial<SaveSupplierRequest>): Observable<Supplier> { return this.api.patch<Supplier>(`suppliers/${id}`, body).pipe(tap(supplier => this.rememberSuppliers([supplier]))); }
   setSupplierActive(id: string, active: boolean): Observable<Supplier> { return this.api.post<Supplier>(`suppliers/${id}/${active ? 'activate' : 'deactivate'}`, {}).pipe(tap(supplier => this.rememberSuppliers([supplier]))); }
 
+  paymentTerms(): Observable<PaymentTermOption[]> { return this.api.get<PaymentTermOption[]>('payables/payment-terms'); }
+  expenseCategories(): Observable<ExpenseCategoryOption[]> { return this.api.get<ExpenseCategoryOption[]>('payables/expense-categories'); }
   listPurchases(query: object): Observable<PaginatedResponse<PurchaseInvoice>> { return this.api.get('purchase-invoices', params(query)); }
   getPurchase(id: string): Observable<PurchaseInvoice> { return this.api.get(`purchase-invoices/${id}`); }
   createPurchase(body: SavePurchaseInvoiceRequest): Observable<PurchaseInvoice> { return this.api.post('purchase-invoices', body); }
