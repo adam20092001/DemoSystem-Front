@@ -1,0 +1,36 @@
+<header class="page-header"><div><p class="eyebrow">Contabilidad</p><h1>Ejercicios contables</h1></div>@if (canWrite()) { <div class="filters"><label class="field"><span>Año</span><input class="input" type="number" min="2000" max="2100" [(ngModel)]="newYear" name="newYear"></label><div class="filter-actions"><button class="btn btn--primary" type="button" (click)="create()" [disabled]="busy()">Abrir ejercicio</button></div></div> }</header>
+@if (notice()) { <div class="notice notice--ok">{{ notice() }}<button (click)="notice.set(null)">×</button></div> } @if (error()) { <div class="notice notice--error">{{ error() }}<button (click)="error.set(null)">×</button></div> }
+<section class="panel"><div class="panel__head"><h2>Ejercicios</h2><small class="muted">Libro continuo: el cierre anual salda las cuentas de resultado contra resultados acumulados; los saldos de balance continúan sin asientos de arrastre.</small></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Año</th><th>Estado</th><th>Origen</th><th class="number">Meses cerrados</th><th>Ciclos de cierre</th><th>Último cierre</th><th></th></tr></thead><tbody>@for (y of years(); track y.id) { <tr><td><strong class="primary-cell">{{ y.year }}</strong></td><td><span class="badge" [class.badge--ok]="y.status === 'OPEN'" [class.badge--neutral]="y.status === 'CLOSED'">{{ y.status === 'OPEN' ? 'Abierto' : 'Cerrado' }}</span></td><td>{{ y.origin === 'ONBOARDING' ? 'Incorporación (inicio del libro ' + (y.ledgerStartDate ?? '') + ')' : 'Normal' }}</td><td class="number">{{ closedMonths(y) }} / {{ y.periods.length }}</td><td>@for (c of y.cycles; track c.id) { <small class="muted">#{{ c.cycleNumber }} {{ c.status === 'CLOSED' ? 'vigente' : 'revertido' }}@if (c.reopenReason) { ({{ c.reopenReason }}) } </small> } @empty { — }</td><td>{{ formatDateTime(y.closedAt) }}</td><td><div class="row-actions">@if (canWrite() && y.status === 'OPEN') { <button class="row-action" type="button" (click)="ask('close', y)" [disabled]="busy()">Cerrar ejercicio</button> }@if (isAdmin() && y.status === 'CLOSED') { <button class="row-action" type="button" (click)="ask('reopen', y)" [disabled]="busy()">Reabrir</button> }</div></td></tr> } @empty { <tr><td colspan="7" class="empty">{{ loading() ? 'Cargando…' : 'No hay ejercicios.' }}</td></tr> }</tbody></table></div></section>
+
+<section class="panel" style="margin-top: 16px"><div class="panel__head"><h2>Saldos iniciales</h2></div><div class="panel__body">
+  @if (opening(); as o) {
+    @if (o.hasOpening) {
+      <p>Asiento de apertura vigente con fecha <strong>{{ o.openingDate }}</strong>. Los saldos iniciales se incorporan una sola vez.</p>
+      @if (canWrite() && o.canRevert) { <label class="field"><span>Motivo para revertir *</span><input class="input" [(ngModel)]="reason" maxlength="300"></label><button class="btn btn--ghost" type="button" (click)="revertOpening()" [disabled]="busy()">Revertir apertura</button> } @else { <small class="muted">La apertura solo puede revertirse antes del primer cierre contable.</small> }
+    } @else if (canWrite()) {
+      <p>Cargue los saldos de apertura en Excel. La fecha del asiento es el día anterior al inicio del libro. Hasta que exista apertura, los estados financieros se marcan como ejercicio parcial.</p>
+      <div class="filters"><label class="field"><span>Inicio del libro</span><app-date-input [(ngModel)]="ledgerStart" name="ledgerStart" /></label><label class="checkbox"><input type="checkbox" [(ngModel)]="partialYear">Arranque a mitad de año (incluye cuentas de resultado)</label><label class="field"><span>Archivo .xlsx</span><input class="input" type="file" accept=".xlsx" (change)="pick($event)"></label><div class="filter-actions"><button class="btn btn--ghost" type="button" (click)="openingTemplate()">Plantilla</button><button class="btn btn--primary" type="button" (click)="previewOpening()" [disabled]="busy() || !file">Vista previa</button></div></div>
+      @if (openingPreview(); as p) {
+        <p>Fecha del asiento: <strong>{{ p.openingDate }}</strong> · Debe {{ formatMoney(p.totalDebit) }} · Haber {{ formatMoney(p.totalCredit) }}</p>
+        @if (p.errors.length) { <div class="table-wrap"><table class="data-table"><thead><tr><th>Fila</th><th>Campo</th><th>Error</th></tr></thead><tbody>@for (e of p.errors; track $index) { <tr><td>{{ e.row || '—' }}</td><td>{{ e.field }}</td><td>{{ e.message }}</td></tr> }</tbody></table></div> }
+        @else { <div class="table-wrap"><table class="data-table"><thead><tr><th>Cuenta</th><th class="number">Debe</th><th class="number">Haber</th></tr></thead><tbody>@for (r of p.rows; track r.accountCode) { <tr><td>{{ r.accountCode }} · {{ r.accountName }}</td><td class="number">{{ formatMoney(r.debit) }}</td><td class="number">{{ formatMoney(r.credit) }}</td></tr> }</tbody></table></div><button class="btn btn--primary" type="button" (click)="confirmOpening(p.batchId!)" [disabled]="busy()">Contabilizar apertura</button> }
+      }
+    } @else { <p class="muted">Aún no se registró un asiento de apertura.</p> }
+  }
+</div></section>
+
+@if (pending(); as action) { <div class="backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-label="Ejercicio contable">
+  <header class="dialog__head"><h2>{{ action.kind === 'close' ? 'Cerrar el ejercicio ' + action.year.year : 'Reabrir el ejercicio ' + action.year.year }}</h2></header>
+  <div class="dialog__body">
+    @if (action.kind === 'close') {
+      <p>Se generarán los asientos de cierre (determinación del resultado y traslado a resultados acumulados) con fecha 31/12, y se cerrarán diciembre y el ejercicio.</p>
+      @if (preview(); as p) { <p>Resultado del ejercicio: <strong>{{ formatMoney(p.netResult) }}</strong> (ingresos {{ formatMoney(p.incomeTotal) }} − gastos {{ formatMoney(p.expenseTotal) }}). Vista previa: no genera asientos.</p> }
+      @if (checklist(); as c) { @for (b of c.blockers; track b.code) { <div class="notice notice--error">{{ b.message }}</div> } @for (w of c.warnings; track w.code) { <div class="notice">{{ w.message }}</div> } @if (c.warnings.length && c.canClose) { <label class="checkbox"><input type="checkbox" [(ngModel)]="acknowledge">Confirmo las advertencias</label> } } @else { <p>Revisando lista de verificación…</p> }
+    } @else {
+      <p>Se reabrirán el ejercicio y diciembre, y se revertirán los asientos de cierre conservando su fecha contable. Solo se reabre el último ejercicio cerrado.</p>
+      <label class="field"><span>Motivo *</span><input class="input" [(ngModel)]="reason" maxlength="300"></label>
+    }
+    @if (actionError()) { <div class="notice notice--error" role="alert">{{ actionError() }}</div> }
+  </div>
+  <footer class="dialog__foot"><button class="btn btn--ghost" type="button" (click)="pending.set(null)" [disabled]="busy()">Cancelar</button><button class="btn btn--primary" type="button" (click)="confirm()" [disabled]="busy()">Confirmar</button></footer>
+</section></div> }

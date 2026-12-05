@@ -6,7 +6,7 @@ import { PaginatedResponse } from '../../core/models/paginated-response.model';
 import { DateInputComponent } from '../../shared/date-input.component';
 import { MoneyInputDirective } from '../../shared/money-input.directive';
 import { shortDate, requestErrorMessage } from '../commercial/commercial.util';
-import { ChartAccount, ManualJournalDraft, ManualJournalLine } from './accounting.model';
+import { AccountingEntryListItem, ChartAccount, ManualJournalDraft, ManualJournalLine } from './accounting.model';
 import { AccountingService } from './accounting.service';
 import {
   MAX_JOURNAL_LINES, amountCents, decimalCents, displayAccountingAmount, journalTotals,
@@ -32,6 +32,9 @@ export class ManualJournalsPage implements OnInit {
   protected status = '';
   protected accountingDate = limaDate();
   protected description = '';
+  protected entryKind = 'STANDARD';
+  protected relatedEntryId = '';
+  protected readonly relatedEntries = signal<AccountingEntryListItem[]>([]);
   protected lines: ManualJournalLine[] = [];
   protected reason = '';
   protected readonly maxLines = MAX_JOURNAL_LINES;
@@ -63,6 +66,8 @@ export class ManualJournalsPage implements OnInit {
     this.editing.set(null);
     this.accountingDate = limaDate();
     this.description = '';
+    this.entryKind = 'STANDARD';
+    this.relatedEntryId = '';
     this.lines = [];
     this.actionError.set(null);
     this.formOpen.set(true);
@@ -72,9 +77,17 @@ export class ManualJournalsPage implements OnInit {
     this.editing.set(item);
     this.accountingDate = item.accountingDate;
     this.description = item.description;
+    this.entryKind = item.entryKind === 'ADJUSTMENT' || item.entryKind === 'REGULARIZATION' ? item.entryKind : 'STANDARD';
+    this.relatedEntryId = item.relatedEntryId ?? '';
+    if (this.entryKind === 'REGULARIZATION') this.loadRelated();
     this.lines = item.lines.map(line => ({ ...line }));
     this.actionError.set(null);
     this.formOpen.set(true);
+  }
+  protected kindChanged(): void { if (this.entryKind !== 'REGULARIZATION') this.relatedEntryId = ''; else this.loadRelated(); }
+  private loadRelated(): void {
+    if (this.relatedEntries().length) return;
+    this.api.listEntries({ page: 1, limit: 100 }).pipe(take(1)).subscribe({ next: r => this.relatedEntries.set(r.data.filter(e => e.eventType === 'ORIGINAL')), error: () => undefined });
   }
   protected addLine(): void {
     if (this.lines.length < MAX_JOURNAL_LINES) this.lines = [...this.lines, { accountId: '', debitAmount: '0.00', creditAmount: '0.00' }];
@@ -97,7 +110,7 @@ export class ManualJournalsPage implements OnInit {
       if (issue) { this.actionError.set('Línea ' + (index + 1) + ': ' + issue); return; }
     }
     const body = {
-      accountingDate: this.accountingDate, description: this.description.trim(),
+      accountingDate: this.accountingDate, description: this.description.trim(), entryKind: this.entryKind, ...(this.entryKind === 'REGULARIZATION' && this.relatedEntryId ? { relatedEntryId: this.relatedEntryId } : {}),
       lines: this.lines.map(line => ({
         accountId: line.accountId, debitAmount: decimalCents(amountCents(line.debitAmount)!),
         creditAmount: decimalCents(amountCents(line.creditAmount)!),

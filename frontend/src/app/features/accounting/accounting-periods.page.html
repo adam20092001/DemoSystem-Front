@@ -7,7 +7,18 @@
 @if (pending(); as item) { <div class="backdrop"><section class="dialog dialog--small" role="dialog" aria-modal="true" aria-labelledby="period-action-title">
   <header class="dialog__head"><h2 id="period-action-title">{{ item.status === 'OPEN' ? 'Cerrar periodo' : 'Reabrir periodo' }}</h2></header>
   <div class="dialog__body"><p><strong>{{ monthName(item.month) | titlecase }} {{ item.year }}</strong></p>
-    <p>{{ item.status === 'OPEN' ? 'Se bloquearán los nuevos asientos con fecha de este periodo. Este bloqueo no comprueba conciliaciones ni reemplaza el cierre contable.' : 'Se volverán a permitir asientos con fecha de este periodo.' }}</p>
+    @if (item.status === 'OPEN') {
+      @if (item.month === 12) { <p>Diciembre se cierra desde «Ejercicios contables» con el cierre anual, que genera los asientos de cierre.</p> }
+      @else if (checklist(); as c) {
+        <p>Se bloquearán los nuevos asientos con fecha de este periodo. Los periodos se cierran en orden cronológico.</p>
+        @for (b of c.blockers; track b.code) { <div class="notice notice--error">{{ b.message }}</div> }
+        @for (w of c.warnings; track w.code) { <div class="notice">{{ w.message }}</div> }
+        @if (c.warnings.length && c.canClose) { <label class="checkbox"><input type="checkbox" [(ngModel)]="acknowledge">Confirmo las advertencias</label> }
+      } @else { <p>Revisando lista de verificación…</p> }
+    } @else {
+      <p>Se volverán a permitir asientos con fecha de este periodo. Los periodos se reabren en orden inverso y solo con el ejercicio abierto.</p>
+      <label class="field"><span>Motivo *</span><input class="input" [(ngModel)]="reason" maxlength="300"></label>
+    }
     @if (actionError()) { <div class="notice notice--error" role="alert">{{ actionError() }}</div> }
   </div>
   <footer class="dialog__foot"><button type="button" class="btn btn--ghost" (click)="pending.set(null)" [disabled]="busy()">Cancelar</button><button type="button" class="btn btn--primary" (click)="change()" [disabled]="busy()">Confirmar</button></footer>
